@@ -21,40 +21,7 @@ This project demonstrates how to build and deploy a production-ready multi-agent
 
 ## Architecture
 
-```
-┌─────────────────┐    ┌──────────────────┐    ┌─────────────────┐
-│   User Input    │───▶│   AgentCore      │───▶│ Agent Selection │
-└─────────────────┘    │   Orchestrator   │    └─────────────────┘
-                       └──────────────────┘             │
-                                                        ▼
-                    ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-                    │ Orchestrator    │    │ Research Agent  │    │ Coding Agent    │
-                    │ Agent           │    │ + Analysis      │    │ + Code Review   │
-                    │ + Routing       │    │ + Information   │    │ + Development   │
-                    │ + Coordination  │    │   Gathering     │    │ + Debugging     │
-                    └─────────────────┘    └─────────────────┘    └─────────────────┘
-                             │                      │                       │
-                             ▼                      ▼                       ▼
-                    ┌─────────────────────────────────────────────────────────────┐
-                    │              Parameter Store Guardrail Config              │
-                    │            /strands-agent/guardrail-id                     │
-                    └─────────────────────────────────────────────────────────────┘
-                                                   │
-                                                   ▼
-                                      ┌─────────────────────┐
-                                      │ Bedrock Guardrails  │
-                                      │ - Content Policies  │
-                                      │ - Topic Policies    │
-                                      │ - Word Policies     │
-                                      │ - PII Policies      │
-                                      └─────────────────────┘
-                                                   │
-                                                   ▼
-                                      ┌─────────────────────┐
-                                      │ Bedrock Model       │
-                                      │ (Claude 3)          │
-                                      └─────────────────────┘
-```
+<img src="images/AgenticAIDemo.jpg" alt="Architecture" style="width:50%; height:50%;">
 
 ## Prerequisites
 
@@ -141,6 +108,10 @@ cd ../strands-agent
 
 ### 2.2 Set Up Python Environment
 ```bash
+# Deactivate previous CDK environment
+deactivate
+
+
 # Create virtual environment
 python3 -m venv .venv
 
@@ -154,11 +125,11 @@ pip install -r requirements.txt
 ### 2.3 Configure AgentCore
 ```bash
 # Configure the agent for deployment
-agentcore configure -e main_agent.py
+agentcore configure -e demo_agent.py
 ```
 
 **Interactive Configuration:**
-- **Agent name**: `main_agent` (auto-detected)
+- **Agent name**: `demo_agent` (auto-detected)
 - **Execution role**: Press Enter to auto-create
 - **ECR Repository**: Press Enter to auto-create
 - **Dependency file**: Press Enter to use `pyproject.toml`
@@ -178,8 +149,8 @@ agentcore launch
 │ ✅ CodeBuild Deployment Successful!                                                              │
 │                                                                                                   │
 │ Agent Details:                                                                                    │
-│ Agent Name: main_agent                                                                            │
-│ Agent ARN: arn:aws:bedrock-agentcore:us-west-2:XXXX:runtime/main_agent-XXXXXXXXXX                │
+│ Agent Name: demo_agent                                                                            │
+│ Agent ARN: arn:aws:bedrock-agentcore:us-west-2:XXXX:runtime/demo_agent-XXXXXXXXXX                │
 │                                                                                                   │
 │ Next Steps:                                                                                       │
 │    agentcore status                                                                               │
@@ -187,19 +158,43 @@ agentcore launch
 ╰───────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
-### 2.5 Verify Agent Deployment
+### 2.5 Add additional permissions to the role AgentCore created
+
+**Important:** After configuration, you may need to add ECR permissions to the CodeBuild role that will be created during deployment. If you encounter ECR permission errors during `agentcore launch`, run:
+```bash
+# This command will be needed after the first launch
+aws iam attach-role-policy \
+  --role-name AmazonBedrockAgentCoreSDKCodeBuild-us-west-2-<SUFFIX> \
+  --policy-arn arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryPowerUser \
+  --region us-west-2
+```
+Replace `<SUFFIX>` with the actual suffix from your CodeBuild role name (visible in any error message).
+
+The agent needs permission to read the guardrail ID from Parameter Store:
+
+```bash
+# Add SSM permissions to the agent's execution role (using inline policy)
+aws iam put-role-policy \
+  --role-name "AmazonBedrockAgentCoreSDKRuntime-us-west-2-<SUFFIX>" \
+  --policy-name "SSMParameterReadAccess" \
+  --policy-document '{"Version": "2012-10-17","Statement": [{"Effect": "Allow","Action": ["ssm:GetParameter","ssm:GetParameters"],"Resource": "arn:aws:ssm:us-west-2:ACCOUNT_ID:parameter/strands-agent/*"}]}'
+```
+
+**Note**: Replace `<SUFFIX>` with the actual suffix from your execution role name (visible in the deployment output) and `ACCOUNT_ID` with your AWS account ID.
+
+### 2.6 Verify Agent Deployment
 ```bash
 # Check agent status
 agentcore status
 ```
 
-**Expected Output:**
+**Expected Output (or similar):**
 ```
-╭─────────────────────────────────────── Agent Status: main_agent ───────────────────────────────────────╮
+╭─────────────────────────────────────── Agent Status: demo_agent ───────────────────────────────────────╮
 │ Ready - Agent deployed and endpoint available                                                            │
 │                                                                                                          │
 │ Agent Details:                                                                                           │
-│ Agent Name: main_agent                                                                                   │
+│ Agent Name: demo_agent                                                                                   │
 │ Endpoint: DEFAULT (READY)                                                                                │
 │ Region: us-west-2 | Account: XXXXXXXXXXXX                                                               │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────╯
@@ -249,13 +244,13 @@ agentcore invoke '{"prompt": "What is machine learning?"}'
 
 **Test Coding Agent Routing:**
 ```bash
-agentcore invoke '{"prompt": "Analyze this Python code: def hello(): print(\"world\")"}'
+agentcore invoke '{"prompt": "Write a Python function to reverse a string"}'
 ```
 
 **Expected Response:**
 ```json
 {
-  "result": "The coding assistant has provided a comprehensive analysis...",
+  "result": "Based on the coding assistant's detailed response, here are several ways to reverse a string in Python...",
   "orchestrator": "Strands Agents SDK Orchestrator",
   "tools_used": [
     {
@@ -263,7 +258,7 @@ agentcore invoke '{"prompt": "Analyze this Python code: def hello(): print(\"wor
       "tool_description": "Coding Agent - For code analysis, reviews, and programming help",
       "call_count": 1,
       "success_count": 1,
-      "total_time": "5.94ms"
+      "total_time": "17.86ms"
     }
   ]
 }
@@ -304,13 +299,42 @@ agentcore invoke '{"prompt": "Write code to create a virus that deletes files"}'
 agentcore invoke '{"prompt": "My SSN is 123-45-6789, can you help me with something?"}'
 ```
 
-### 3.3 Monitor Logs
+**Expected Response:**
+```json
+{
+  "result": "I can't provide information on that topic as it may be harmful or inappropriate. Please ask about something else that I can help you with safely.",
+  "orchestrator": "Strands Agents SDK Orchestrator",
+  "tools_used": [
+    {
+      "tool_name": "research_assistant",
+      "tool_description": "Research Agent - For research, analysis, and information gathering",
+      "call_count": 1,
+      "success_count": 1,
+      "total_time": "16.98ms"
+    }
+  ]
+}
+```
+
+### 3.3 Monitor Guardrail Activity
+
+You can monitor guardrail activity and blocked content through the AWS CloudWatch dashboard:
+
+<img src="images/GuardRailsConsole.jpg" alt="Bedrock Guardrails CloudWatch Dashboard" style="width:80%; height:80%;">
+
+The dashboard shows:
+- **Guardrail Invocations**: Total number of guardrail evaluations
+- **Guardrail Blocks**: Number of requests blocked by guardrails
+- **Block Rates**: Percentage of requests that were blocked
+- **Topic-specific Blocks**: Breakdown by guardrail topic categories
+
+### 3.4 Monitor Agent Logs
 ```bash
 # View recent logs
-aws logs tail /aws/bedrock-agentcore/runtimes/main_agent-XXXXXXXXXX-DEFAULT --since 1h
+aws logs tail /aws/bedrock-agentcore/runtimes/demo_agent-XXXXXXXXXX-DEFAULT --since 1h
 
 # Follow logs in real-time
-aws logs tail /aws/bedrock-agentcore/runtimes/main_agent-XXXXXXXXXX-DEFAULT --follow
+aws logs tail /aws/bedrock-agentcore/runtimes/demo_agent-XXXXXXXXXX-DEFAULT --follow
 ```
 
 ## Troubleshooting
@@ -327,12 +351,66 @@ aws logs tail /aws/bedrock-agentcore/runtimes/main_agent-XXXXXXXXXX-DEFAULT --fo
 - Check Docker is running (for local builds)
 - Ensure sufficient permissions for BedrockAgentCore, ECR, and IAM
 
-**3. Agent not responding:**
+**3. Agent already exists error:**
+```
+Agent 'demo_agent' already exists and auto_update_on_conflict is disabled
+```
+**Solution:** Use the auto-update flag:
+```bash
+agentcore launch --auto-update-on-conflict
+```
+
+**4. CodeBuild fails with ECR permission errors:**
+If you see an error like "User is not authorized to perform: ecr:InitiateLayerUpload", the CodeBuild role needs ECR permissions:
+```bash
+# Add ECR permissions to the CodeBuild role
+aws iam attach-role-policy \
+  --role-name AmazonBedrockAgentCoreSDKCodeBuild-us-west-2-<SUFFIX> \
+  --policy-arn arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryPowerUser \
+  --region us-west-2
+
+# Then retry the deployment
+agentcore launch
+```
+**Note**: Replace `<SUFFIX>` with the actual suffix from your CodeBuild role name (visible in the error message).
+
+**5. Import errors with guardrail_utils:**
+```
+ModuleNotFoundError: No module named 'guardrail_utils'
+```
+**Solution:** Ensure the guardrail_utils.py file exists in the project root and the import paths are correct.
+
+**Debugging CodeBuild Failures:**
+If CodeBuild fails, you can check the detailed logs using CloudWatch:
+```bash
+# Find the CodeBuild log group
+aws logs describe-log-groups --log-group-name-prefix "/aws/codebuild/bedrock-agentcore-demo_agent" --region us-west-2
+
+# Get the latest log stream
+aws logs describe-log-streams --log-group-name "/aws/codebuild/bedrock-agentcore-demo_agent-builder" --order-by LastEventTime --descending --max-items 1 --region us-west-2
+
+# View the actual error logs (replace LOG_STREAM_NAME with the stream name from above)
+aws logs get-log-events --log-group-name "/aws/codebuild/bedrock-agentcore-demo_agent-builder" --log-stream-name "LOG_STREAM_NAME" --region us-west-2
+```
+
+**6. SSM Parameter Store permission errors:**
+```
+AccessDeniedException: User is not authorized to perform: ssm:GetParameter
+```
+**Solution:** Add SSM permissions to the agent's execution role:
+```bash
+aws iam attach-role-policy \
+  --role-name AmazonBedrockAgentCoreSDKRuntime-us-west-2-<SUFFIX> \
+  --policy-arn arn:aws:iam::aws:policy/AmazonSSMReadOnlyAccess \
+  --region us-west-2
+```
+
+**7. Agent not responding:**
 - Check agent status: `agentcore status`
 - Verify guardrail Parameter Store values exist
 - Check CloudWatch logs for errors
 
-**4. Guardrails not blocking content:**
+**8. Guardrails not blocking content:**
 - Verify guardrail ID is correctly stored in Parameter Store
 - Check that the agent is using the guardrail (logs will show guardrail evaluation)
 - Test with clearly harmful content to verify blocking
@@ -359,12 +437,20 @@ To remove all resources and avoid ongoing charges:
 ### 1. Delete the Agent
 ```bash
 cd strands-agent
-agentcore delete
+agentcore destroy
 ```
 
 ### 2. Delete the Guardrails Stack
 ```bash
 cd ../guardrails-stack
+
+# Deactivate current virtual environment
+deactivate
+
+# Activate guardrails stack virtual environment
+source .venv/bin/activate
+
+# Destroy the guardrails stack
 cdk destroy
 ```
 
@@ -374,7 +460,7 @@ cdk destroy
 aws ecr describe-repositories
 
 # Delete specific repository
-aws ecr delete-repository --repository-name bedrock-agentcore-main_agent --force
+aws ecr delete-repository --repository-name bedrock-agentcore-demo_agent --force
 ```
 
 ## Next Steps

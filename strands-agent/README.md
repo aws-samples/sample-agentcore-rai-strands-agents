@@ -11,7 +11,7 @@ strands-agent/
 │   ├── research_agent.py        # Research specialist agent
 │   └── coding_agent.py          # Coding specialist agent
 ├── specialized_agents.py        # @tool wrappers for orchestrator
-├── main_agent.py               # Orchestrator with BedrockAgentCore
+├── demo_agent.py               # Orchestrator with BedrockAgentCore
 ├── pyproject.toml              # Project dependencies
 └── README.md                   # This file
 ```
@@ -59,7 +59,7 @@ This project implements the "Agents as Tools" pattern using Strands Agents SDK:
 source .venv/bin/activate
 
 # Run the agent
-python main_agent.py
+python demo_agent.py
 ```
 
 ### Testing the Orchestrator
@@ -96,14 +96,14 @@ Example payloads:
 
 2. **Configure AgentCore for AWS deployment:**
    ```bash
-   agentcore configure -e main_agent.py
+   agentcore configure -e demo_agent.py
    ```
 
 3. **Follow the interactive configuration:**
    ```
    Configuring Bedrock AgentCore...
-   Entrypoint parsed: file=/path/to/main_agent.py, bedrock_agentcore_name=main_agent
-   Agent name: main_agent
+   Entrypoint parsed: file=/path/to/demo_agent.py, bedrock_agentcore_name=demo_agent
+   Agent name: demo_agent
 
    🔐 Execution Role
    Press Enter to auto-create execution role, or provide execution role ARN/name to use existing
@@ -126,13 +126,23 @@ Example payloads:
    ✓ Using default IAM authorization
    ```
 
+   **Important:** After configuration, you may need to add ECR permissions to the CodeBuild role that will be created during deployment. If you encounter ECR permission errors during `agentcore launch`, run:
+   ```bash
+   # This command will be needed after the first launch attempt if ECR errors occur
+   aws iam attach-role-policy \
+     --role-name AmazonBedrockAgentCoreSDKCodeBuild-us-west-2-<SUFFIX> \
+     --policy-arn arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryPowerUser \
+     --region us-west-2
+   ```
+   Replace `<SUFFIX>` with the actual suffix from your CodeBuild role name (visible in any error message).
+
 4. **Configuration Success:**
    ```
    ╭─────────────────────────────────────── Configuration Success ───────────────────────────────────────╮
    │ Configuration Complete                                                                               │
    │                                                                                                      │
    │ Agent Details:                                                                                       │
-   │ Agent Name: main_agent                                                                               │
+   │ Agent Name: demo_agent                                                                               │
    │ Runtime: Docker                                                                                      │
    │ Region: us-west-2                                                                                    │
    │ Account: ************                                                                                │
@@ -169,30 +179,30 @@ Example payloads:
       • agentcore launch --local        → Local development
       • agentcore launch --local-build  → Local build + cloud deploy
 
-   Starting CodeBuild ARM64 deployment for agent 'main_agent' to account ************ (us-west-2)
+   Starting CodeBuild ARM64 deployment for agent 'demo_agent' to account ************ (us-west-2)
    Setting up AWS resources (ECR repository, execution roles)...
-   Getting or creating ECR repository for agent: main_agent
-   Repository doesn't exist, creating new ECR repository: bedrock-agentcore-main_agent
-   ✅ ECR repository available: ************.dkr.ecr.us-west-2.amazonaws.com/bedrock-agentcore-main_agent
+   Getting or creating ECR repository for agent: demo_agent
+   Repository doesn't exist, creating new ECR repository: bedrock-agentcore-demo_agent
+   ✅ ECR repository available: ************.dkr.ecr.us-west-2.amazonaws.com/bedrock-agentcore-demo_agent
    
-   Getting or creating execution role for agent: main_agent
+   Getting or creating execution role for agent: demo_agent
    Using AWS region: us-west-2, account ID: ************
    Role name: AmazonBedrockAgentCoreSDKRuntime-us-west-2-********
    Role doesn't exist, creating new execution role: AmazonBedrockAgentCoreSDKRuntime-us-west-2-********
    ✓ Role created: arn:aws:iam::************:role/AmazonBedrockAgentCoreSDKRuntime-us-west-2-********
-   ✓ Execution policy attached: BedrockAgentCoreRuntimeExecutionPolicy-main_agent
+   ✓ Execution policy attached: BedrockAgentCoreRuntimeExecutionPolicy-demo_agent
    ✅ Execution role available: arn:aws:iam::************:role/AmazonBedrockAgentCoreSDKRuntime-us-west-2-********
    
    Preparing CodeBuild project and uploading source...
-   Getting or creating CodeBuild execution role for agent: main_agent
+   Getting or creating CodeBuild execution role for agent: demo_agent
    Role name: AmazonBedrockAgentCoreSDKCodeBuild-us-west-2-********
    CodeBuild role doesn't exist, creating new role: AmazonBedrockAgentCoreSDKCodeBuild-us-west-2-********
    ✓ Role created: arn:aws:iam::************:role/AmazonBedrockAgentCoreSDKCodeBuild-us-west-2-********
    ✓ Policy attached: CodeBuildExecutionPolicy
    
    Using .dockerignore with 44 patterns
-   Uploaded source to S3: main_agent/source.zip
-   Created CodeBuild project: bedrock-agentcore-main_agent-builder
+   Uploaded source to S3: demo_agent/source.zip
+   Created CodeBuild project: bedrock-agentcore-demo_agent-builder
    Starting CodeBuild build (this may take several minutes)...
    
    🔄 QUEUED started (total: 0s)
@@ -210,9 +220,9 @@ Example payloads:
    🎉 CodeBuild completed successfully in 0m 39s
    
    Deploying to Bedrock AgentCore...
-   ✅ Agent created/updated: arn:aws:bedrock-agentcore:us-west-2:************:runtime/main_agent-**********
+   ✅ Agent created/updated: arn:aws:bedrock-agentcore:us-west-2:************:runtime/demo_agent-**********
    Polling for endpoint to be ready...
-   Agent endpoint: arn:aws:bedrock-agentcore:us-west-2:************:runtime/main_agent-**********/runtime-endpoint/DEFAULT
+   Agent endpoint: arn:aws:bedrock-agentcore:us-west-2:************:runtime/demo_agent-**********/runtime-endpoint/DEFAULT
    ```
 
 6. **Deployment Success:**
@@ -221,10 +231,110 @@ Example payloads:
    │ ✅ CodeBuild Deployment Successful!                                                              │
    │                                                                                                   │
    │ Agent Details:                                                                                    │
-   │ Agent Name: main_agent                                                                            │
-   │ Agent ARN: arn:aws:bedrock-agentcore:us-west-2:************:runtime/main_agent-**********         │
-   │ ECR URI: ************.dkr.ecr.us-west-2.amazonaws.com/bedrock-agentcore-main_agent:latest        │
-   │ CodeBuild ID: bedrock-agentcore-main_agent-builder:********-****-****-****-************          │
+   │ Agent Name: demo_agent                                                                            │
+   │ Agent ARN: arn:aws:bedrock-agentcore:us-west-2:XXXX:runtime/demo_agent-XXXXXXXXXX                │
+   │                                                                                                   │
+   │ Next Steps:                                                                                       │
+   │    agentcore status                                                                               │
+   │    agentcore invoke '{"prompt": "Hello"}'                                                         │
+   ╰───────────────────────────────────────────────────────────────────────────────────────────────────╯
+   ```
+
+## Testing the Deployed Agent
+
+### Check Agent Status
+```bash
+agentcore status
+```
+
+### Test Agent Invocation
+```bash
+# Simple greeting
+agentcore invoke '{"prompt": "Hello"}'
+
+# Research query
+agentcore invoke '{"prompt": "What is machine learning?"}'
+
+# Coding query
+agentcore invoke '{"prompt": "Analyze this Python code: def hello(): print(\"world\")"}'
+```
+
+## Troubleshooting
+
+### Common Issues
+
+**1. Agent already exists error:**
+```
+Agent 'demo_agent' already exists and auto_update_on_conflict is disabled
+```
+**Solution:** Use the auto-update flag:
+```bash
+agentcore launch --auto-update-on-conflict
+```
+
+**2. ECR permission errors during CodeBuild:**
+```
+User is not authorized to perform: ecr:InitiateLayerUpload
+```
+**Solution:** Add ECR permissions to CodeBuild role:
+```bash
+aws iam attach-role-policy \
+  --role-name AmazonBedrockAgentCoreSDKCodeBuild-us-west-2-<SUFFIX> \
+  --policy-arn arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryPowerUser \
+  --region us-west-2
+```
+
+**3. Import errors with guardrail_utils:**
+```
+ModuleNotFoundError: No module named 'guardrail_utils'
+```
+**Solution:** Ensure the guardrail_utils.py file exists in the project root and the import paths are correct.
+
+**4. Debugging CodeBuild failures:**
+If CodeBuild fails, check CloudWatch logs:
+```bash
+# Find the CodeBuild log group
+aws logs describe-log-groups --log-group-name-prefix "/aws/codebuild/bedrock-agentcore-demo_agent" --region us-west-2
+
+# Get the latest log stream
+aws logs describe-log-streams --log-group-name "/aws/codebuild/bedrock-agentcore-demo_agent-builder" --order-by LastEventTime --descending --max-items 1 --region us-west-2
+
+# View the actual error logs (replace LOG_STREAM_NAME with the stream name from above)
+aws logs get-log-events --log-group-name "/aws/codebuild/bedrock-agentcore-demo_agent-builder" --log-stream-name "LOG_STREAM_NAME" --region us-west-2
+```
+
+### Verification Commands
+
+```bash
+# Check agent status
+agentcore status
+
+# View agent logs
+aws logs tail /aws/bedrock-agentcore/runtimes/demo_agent-XXXXXXXXXX-DEFAULT --since 1h
+
+# Check AWS resources
+aws sts get-caller-identity
+aws ecr describe-repositories --region us-west-2
+```
+
+## Cleanup
+
+### Delete the Agent
+```bash
+agentcore destroy
+```
+
+### Clean Up ECR Repository (Optional)
+```bash
+aws ecr delete-repository --repository-name bedrock-agentcore-demo_agent --force --region us-west-2
+```───────────────────────────── Deployment Success ───────────────────────────────────────╮
+   │ ✅ CodeBuild Deployment Successful!                                                              │
+   │                                                                                                   │
+   │ Agent Details:                                                                                    │
+   │ Agent Name: demo_agent                                                                            │
+   │ Agent ARN: arn:aws:bedrock-agentcore:us-west-2:************:runtime/demo_agent-**********         │
+   │ ECR URI: ************.dkr.ecr.us-west-2.amazonaws.com/bedrock-agentcore-demo_agent:latest        │
+   │ CodeBuild ID: bedrock-agentcore-demo_agent-builder:********-****-****-****-************          │
    │                                                                                                   │
    │ 🚀 ARM64 container deployed to Bedrock AgentCore                                                 │
    │                                                                                                   │
@@ -233,10 +343,10 @@ Example payloads:
    │    agentcore invoke '{"prompt": "Hello"}'                                                         │
    │                                                                                                   │
    │ 📋 CloudWatch Logs:                                                                               │
-   │    /aws/bedrock-agentcore/runtimes/main_agent-**********-DEFAULT                                 │
+   │    /aws/bedrock-agentcore/runtimes/demo_agent-**********-DEFAULT                                 │
    │                                                                                                   │
    │ 💡 Tail logs with:                                                                                │
-   │    aws logs tail /aws/bedrock-agentcore/runtimes/main_agent-**********-DEFAULT --follow          │
+   │    aws logs tail /aws/bedrock-agentcore/runtimes/demo_agent-**********-DEFAULT --follow          │
    ╰───────────────────────────────────────────────────────────────────────────────────────────────────╯
    ```
 
@@ -251,12 +361,12 @@ After successful deployment, you can:
 
   Example output:
   ```
-  ╭─────────────────────────────────────── Agent Status: main_agent ───────────────────────────────────────╮
+  ╭─────────────────────────────────────── Agent Status: demo_agent ───────────────────────────────────────╮
   │ Ready - Agent deployed and endpoint available                                                            │
   │                                                                                                          │
   │ Agent Details:                                                                                           │
-  │ Agent Name: main_agent                                                                                   │
-  │ Agent ARN: arn:aws:bedrock-agentcore:us-west-2:************:runtime/main_agent-**********                │
+  │ Agent Name: demo_agent                                                                                   │
+  │ Agent ARN: arn:aws:bedrock-agentcore:us-west-2:************:runtime/demo_agent-**********                │
   │ Endpoint: DEFAULT (READY)                                                                                │
   │ Region: us-west-2 | Account: ************                                                                │
   │                                                                                                          │
@@ -265,10 +375,10 @@ After successful deployment, you can:
   │ Last Updated: 2025-09-14 22:06:01.265858+00:00                                                           │
   │                                                                                                          │
   │ 📋 CloudWatch Logs:                                                                                      │
-  │    /aws/bedrock-agentcore/runtimes/main_agent-**********-DEFAULT                                         │
+  │    /aws/bedrock-agentcore/runtimes/demo_agent-**********-DEFAULT                                         │
   │                                                                                                          │
   │ 💡 Tail logs with:                                                                                       │
-  │    aws logs tail /aws/bedrock-agentcore/runtimes/main_agent-**********-DEFAULT --follow                 │
+  │    aws logs tail /aws/bedrock-agentcore/runtimes/demo_agent-**********-DEFAULT --follow                 │
   │                                                                                                          │
   │ Ready to invoke:                                                                                         │
   │    agentcore invoke '{"prompt": "Hello"}'                                                                │
@@ -283,11 +393,11 @@ After successful deployment, you can:
 
   Example response:
   ```
-  ╭─────────────────────────────────────────────── main_agent ───────────────────────────────────────────────╮
+  ╭─────────────────────────────────────────────── demo_agent ───────────────────────────────────────────────╮
   │ Session: ********-****-****-****-************                                                            │
   │ Request ID: ********-****-****-****-************                                                         │
-  │ ARN: arn:aws:bedrock-agentcore:us-west-2:************:runtime/main_agent-**********                      │
-  │ Logs: aws logs tail /aws/bedrock-agentcore/runtimes/main_agent-**********-DEFAULT --follow               │
+  │ ARN: arn:aws:bedrock-agentcore:us-west-2:************:runtime/demo_agent-**********                      │
+  │ Logs: aws logs tail /aws/bedrock-agentcore/runtimes/demo_agent-**********-DEFAULT --follow               │
   ╰───────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
   Response:
@@ -324,7 +434,7 @@ After successful deployment, you can:
 
 - **Monitor logs:**
   ```bash
-  aws logs tail /aws/bedrock-agentcore/runtimes/main_agent-**********-DEFAULT --log-stream-name-prefix "2025/09/14/[runtime-logs]" --since 1h
+  aws logs tail /aws/bedrock-agentcore/runtimes/demo_agent-**********-DEFAULT --log-stream-name-prefix "2025/09/14/[runtime-logs]" --since 1h
   ```
 
   Example log output:
@@ -422,12 +532,12 @@ The orchestrator returns responses with tool usage information:
 
 1. Create a new agent class in the `agents/` directory
 2. Add a `@tool` wrapper in `specialized_agents.py`
-3. Update the orchestrator's tool list in `main_agent.py`
+3. Update the orchestrator's tool list in `demo_agent.py`
 4. Update the system prompt with routing rules
 
 ### Customizing the Orchestrator
 
-Modify the `ORCHESTRATOR_SYSTEM_PROMPT` in `main_agent.py` to adjust routing behavior and add new tool selection rules.
+Modify the `ORCHESTRATOR_SYSTEM_PROMPT` in `demo_agent.py` to adjust routing behavior and add new tool selection rules.
 
 ## Troubleshooting
 

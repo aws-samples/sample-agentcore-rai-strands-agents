@@ -1,0 +1,30 @@
+default_agent: demo_agent
+agents:
+  demo_agent:
+    name: demo_agent
+    entrypoint: demo_agent.py
+    platform: linux/arm64
+    container_runtime: docker
+    aws:
+      execution_role: arn:aws:iam::857308629637:role/AmazonBedrockAgentCoreSDKRuntime-us-west-2-20b5f127ba
+      execution_role_auto_create: false
+      account: '857308629637'
+      region: us-west-2
+      ecr_repository: 857308629637.dkr.ecr.us-west-2.amazonaws.com/bedrock-agentcore-demo_agent
+      ecr_auto_create: false
+      network_configuration:
+        network_mode: PUBLIC
+      protocol_configuration:
+        server_protocol: HTTP
+      observability:
+        enabled: true
+    bedrock_agentcore:
+      agent_id: demo_agent-ZMajF85cjR
+      agent_arn: arn:aws:bedrock-agentcore:us-west-2:857308629637:runtime/demo_agent-ZMajF85cjR
+      agent_session_id: 074dc2ed-132f-4640-ac30-05853379f374
+    codebuild:
+      project_name: bedrock-agentcore-demo_agent-builder
+      execution_role: arn:aws:iam::857308629637:role/AmazonBedrockAgentCoreSDKCodeBuild-us-west-2-20b5f127ba
+      source_bucket: bedrock-agentcore-codebuild-sources-857308629637-us-west-2
+    authorizer_configuration: null
+    oauth_configuration: null

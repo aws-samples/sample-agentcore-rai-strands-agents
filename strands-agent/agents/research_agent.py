@@ -2,6 +2,10 @@
 Research Agent - A specialized strands agent for research and analysis tasks
 """
 from strands import Agent
+from strands.models import BedrockModel
+import sys
+import os
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from guardrail_utils import get_guardrail_id
 
 
@@ -12,10 +16,17 @@ class ResearchAgent:
         # Get guardrail ID from Parameter Store (automatically deployed by CDK)
         guardrail_id = get_guardrail_id()
         
+        # Create BedrockModel with proper guardrail configuration (per Strands docs)
+        model = BedrockModel(
+            guardrail_id=guardrail_id,             # Your Bedrock guardrail ID from Parameter Store
+            guardrail_version="DRAFT",             # Guardrail version  
+            guardrail_trace="enabled",             # Enable trace info for debugging
+        )
+        
         self.agent = Agent(
             name="Research Assistant",
             description="I am a research assistant that can help you find information, analyze documents, and provide insights on various topics.",
-            guardrail_id=guardrail_id
+            model=model
         )
     
     def research_topic(self, topic: str, depth: str = "basic") -> str:

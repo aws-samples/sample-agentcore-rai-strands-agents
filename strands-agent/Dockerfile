@@ -1,17 +1,19 @@
-FROM python:3.12-slim-bookworm
+FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim
 WORKDIR /app
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
-    gcc \
-    && rm -rf /var/lib/apt/lists/*
+# Configure UV for container environment
+ENV UV_SYSTEM_PYTHON=1 UV_COMPILE_BYTECODE=1
 
-# Copy requirements first for better Docker layer caching
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy application code
-COPY . .
+
+COPY requirements.txt requirements.txt
+# Install from requirements file
+RUN uv pip install -r requirements.txt
+
+
+
+
+RUN uv pip install aws-opentelemetry-distro>=0.10.1
 
 
 # Set AWS region environment variable
@@ -30,8 +32,9 @@ USER bedrock_agentcore
 EXPOSE 8080
 EXPOSE 8000
 
-# Application code already copied above
+# Copy entire project (respecting .dockerignore)
+COPY . .
 
 # Use the full module path
 
-CMD ["opentelemetry-instrument", "python", "-m", "main_agent"]
+CMD ["opentelemetry-instrument", "python", "-m", "demo_agent"]
